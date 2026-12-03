@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import (
     BlockedApp, BlockedWebsite, WhitelistApp, WhitelistWebsite,
-    FocusSchedule, FocusSession, BlockedAttempt,
+    FocusSchedule, FocusSession, BlockedAttempt, AppLimit,
 )
 
 
@@ -88,3 +88,26 @@ class LogBlockedAttemptSerializer(serializers.Serializer):
     target_type = serializers.ChoiceField(choices=['app', 'website'])
     target_name = serializers.CharField(max_length=300)
     session_id = serializers.IntegerField(required=False, allow_null=True)
+
+
+class AppLimitSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AppLimit
+        fields = ['id', 'package_name', 'app_name', 'daily_limit_minutes', 'set_at', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+    def validate_package_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Package name is required.')
+        return value
+
+    def validate_daily_limit_minutes(self, value):
+        if value < 1 or value > 1440:
+            raise serializers.ValidationError('Choose between 1 minute and 24 hours.')
+        return value
+
+    def validate_set_at(self, value):
+        # Informational only: never accept a time in the future.
+        from django.utils import timezone
+        return min(value, timezone.now())

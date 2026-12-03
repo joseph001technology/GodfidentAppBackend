@@ -1,4 +1,4 @@
-from rest_framework import viewsets, generics, status
+from rest_framework import viewsets, generics, status, mixins, serializers as drf_serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -10,14 +10,14 @@ from rest_framework.views import APIView
 
 from .models import (
     BlockedApp, BlockedWebsite, WhitelistApp, WhitelistWebsite,
-    FocusSchedule, FocusSession, BlockedAttempt, WebsiteProtectionKey,
+    FocusSchedule, FocusSession, BlockedAttempt, WebsiteProtectionKey, AppLimit,
 )
 from .serializers import (
     BlockedAppSerializer, BlockedWebsiteSerializer,
     WhitelistAppSerializer, WhitelistWebsiteSerializer,
     FocusScheduleSerializer, FocusSessionSerializer,
     BlockedAttemptSerializer, StartFocusSerializer, EndFocusSerializer,
-    LogBlockedAttemptSerializer,
+    LogBlockedAttemptSerializer, AppLimitSerializer,
 )
 from . import services
 
@@ -229,3 +229,26 @@ class WebsiteKeyVerifyView(APIView):
             'remaining_attempts': WebsiteProtectionKey.MAX_ATTEMPTS - k.failed_attempts if not k.locked_until else 0,
             'locked_seconds': k.locked_seconds(),
         })
+
+
+class AppLimitViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
+    """
+    Daily app limits. Create + list ONLY: a limit is permanent, so there is deliberately no update
+    or delete (PUT/PATCH/DELETE answer 405). Creating a limit for an app that already has one answers 400,
+    which the phone treats as "already saved".
+    """
+    serializer_class = AppLimitSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        return AppLimit.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        pkg = serializer.validated_data['package_name']
+        if AppLimit.objects.filter(user=self.request.user, package_name=pkg).exists():
+            raise drf_serializers.ValidationError({'package_name': 'This app already has a limit, and limits are permanent.'})
+        try:
+            serializer.save(user=self.request.user)
+        except IntegrityError:  # two uploads racing each other
+            raise drf_serializers.ValidationError({'package_name': 'This app already has a limit, and limits are permanent.'})

@@ -203,3 +203,27 @@ class WebsiteProtectionKey(models.Model):
         if self.locked_until and self.locked_until > timezone.now():
             return int((self.locked_until - timezone.now()).total_seconds()) + 1
         return 0
+
+
+class AppLimit(models.Model):
+    """
+    A daily time limit for one app, set from the phone. PERMANENT: once a row exists it is never changed
+    or deleted through the API (there is no update or delete endpoint). The phone enforces the limit
+    itself; this copy lets a reinstall or cleared app data put the limit back.
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='app_limits'
+    )
+    package_name = models.CharField(max_length=300)
+    app_name = models.CharField(max_length=200, blank=True)
+    daily_limit_minutes = models.PositiveIntegerField()
+    set_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'app_limits'
+        unique_together = ['user', 'package_name']
+        ordering = ['app_name', 'id']
+
+    def __str__(self):
+        return f'{self.app_name or self.package_name}: {self.daily_limit_minutes} min/day'

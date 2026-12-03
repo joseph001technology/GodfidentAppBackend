@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     BlockedApp, BlockedWebsite, WhitelistApp, WhitelistWebsite,
-    FocusSchedule, FocusSession, BlockedAttempt, WebsiteProtectionKey,
+    FocusSchedule, FocusSession, BlockedAttempt, WebsiteProtectionKey, AppLimit,
 )
 
 
@@ -53,3 +53,19 @@ class WebsiteProtectionKeyAdmin(admin.ModelAdmin):
     list_display = ['user', 'failed_attempts', 'locked_until', 'created_at']
     readonly_fields = ['key_hash']
     search_fields = ['user__email']
+
+
+@admin.register(AppLimit)
+class AppLimitAdmin(admin.ModelAdmin):
+    # Limits are permanent: admin can look, not edit or delete (only a superuser, via the database, can undo one).
+    list_display = ['user', 'app_name', 'package_name', 'daily_limit_minutes', 'set_at']
+    search_fields = ['user__email', 'app_name', 'package_name']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

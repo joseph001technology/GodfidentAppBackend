@@ -8,6 +8,7 @@ router.register('blocked-websites', views.BlockedWebsiteViewSet, basename='block
 router.register('whitelist-apps', views.WhitelistAppViewSet, basename='whitelist-app')
 router.register('whitelist-websites', views.WhitelistWebsiteViewSet, basename='whitelist-website')
 router.register('schedules', views.FocusScheduleViewSet, basename='focus-schedule')
+router.register('app-limits', views.AppLimitViewSet, basename='app-limit')
 router.register('sessions', views.FocusSessionViewSet, basename='focus-session')
 
 urlpatterns = [
