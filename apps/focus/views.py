@@ -19,7 +19,7 @@ from .serializers import (
     BlockedAttemptSerializer, StartFocusSerializer, EndFocusSerializer,
     LogBlockedAttemptSerializer, AppLimitSerializer,
 )
-from . import services
+from . import services, blocklist
 
 
 class BlockedAppViewSet(viewsets.ModelViewSet):
@@ -42,6 +42,31 @@ class BlockedWebsiteViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    @action(detail=False, methods=['post'], url_path='bulk')
+    def bulk(self, request):
+        """Add many sites in one request: {"domains": ["a.com", ...]}.
+        Sites the account already has are left alone. Returns the id of every valid domain
+        so the phone can mark them as uploaded."""
+        domains = request.data.get('domains')
+        if not isinstance(domains, list) or len(domains) > 2000:
+            return Response({'detail': '"domains" must be a list of at most 2000 sites.'}, status=status.HTTP_400_BAD_REQUEST)
+        created, ids = blocklist.add_domains(request.user, domains)
+        return Response({
+            'created': created,
+            'items': [{'id': i, 'domain': d} for d, i in ids.items()],
+        })
+
+    @action(detail=False, methods=['get'], url_path='defaults')
+    def defaults(self, request):
+        """The built-in adult-site list and blocked words (so the app can fetch list updates)."""
+        data = blocklist.load_blocklist()
+        return Response({'version': data['version'], 'domains': data['domains'], 'keywords': data['keywords']})
+
+    @action(detail=False, methods=['post'], url_path='seed-defaults')
+    def seed_defaults(self, request):
+        """Add the whole built-in list to this account."""
+        return Response({'created': blocklist.seed_user(request.user)})
 
 
 class WhitelistAppViewSet(viewsets.ModelViewSet):
